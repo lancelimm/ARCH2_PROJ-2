@@ -1,4 +1,5 @@
 import { runOperation } from "./grs.js";
+import { convertDecimalToBinary } from "./decimal-to-binary.js";
 import { makeSteps } from "./steps-format.js";
 
 const d2bForm = document.getElementById("d2b-form");
