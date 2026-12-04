@@ -1,0 +1,247 @@
+<html>
+<head>
+<title>64-bit Floating-Point Rounding</title>
+
+<style>
+  body {
+    background-color: #14161c;
+    color: white;
+    font-family: Arial;
+  }
+  input, select {
+    width: 100%;
+    padding: 8px;
+    font-size: 16px;
+    background-color: #14161c;
+    color: white;
+    border: 1px solid gray;
+    border-radius: 10px;
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    color: white;
+    background-color: #1e222b;
+    border: 1px solid gray;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.1s, background-color 0.1s;
+  }
+  button:hover {
+    background-color: #2c3240;
+  }
+  button:active {
+    transform: scale(0.93);
+    background-color: #3a4256;
+  }
+  table {
+    table-layout: fixed;
+  }
+  td {
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    background-color: #14161c;
+    border: 1px solid gray;
+    border-radius: 10px;
+    padding: 10px;
+    width: 50%;
+    vertical-align: top;
+    font-family: Consolas;
+    font-size: 13px;
+  }
+</style>
+</head>
+
+<body>
+<center>
+
+<div style="width: 700px; background-color: #1e222b; border: 1px solid gray; border-radius: 15px; padding: 20px; text-align: left;">
+
+<h1>64-bit Floating-Point Rounding</h1>
+<p>Round a number using all four methods.</p>
+
+<b>Number</b><br>
+<input type="text" id="num" placeholder="e.g. 0.1 or 0b1.0101 or 1e-5">
+<br><br>
+
+<b>Fraction bits to keep (0 to 52)</b><br>
+<input type="number" id="bits" value="52">
+<br><br>
+
+<b>Input format</b><br>
+<select id="fmt">
+  <option value="auto">Auto-detect</option>
+  <option value="dec">Decimal</option>
+  <option value="bin">Binary</option>
+</select>
+<br><br>
+
+<button id="roundBtn">Round</button>
+<button id="clearBtn">Clear</button>
+
+<p id="error" style="color: red;"></p>
+
+<div id="results" style="display: none;">
+  <table width="100%" cellspacing="10">
+    <tr>
+      <td><b>Chopping</b><br><br><span id="r1"></span></td>
+      <td><b>Round up</b><br><br><span id="r2"></span></td>
+    </tr>
+    <tr>
+      <td><b>Round down</b><br><br><span id="r3"></span></td>
+      <td><b>Nearest, ties to even</b><br><br><span id="r4"></span></td>
+    </tr>
+  </table>
+
+  <br>
+  <details>
+    <summary><b>Show steps</b></summary>
+    <div id="steps" style="margin-top: 10px; font-family: Consolas; font-size: 13px; line-height: 1.5; word-break: break-all;"></div>
+  </details>
+
+</div>
+
+</div>
+
+</center>
+
+<script>
+
+  // swaps acronyms for the full words
+  function plain(text) {
+    text = text.replace(/IEEE 754 /g, "");
+    text = text.replace(/^G=/, "Guard bit = ");
+    text = text.replace(/^R=/, "Round bit = ");
+    text = text.replace(/^S=/, "Sticky bit = ");
+    text = text.replace(/ULP/g, "unit in the last place");
+    text = text.replace(/NaN/g, "Not a Number");
+    text = text.replace(/\+inf\)/g, "positive infinity)");
+    text = text.replace(/-inf\)/g, "negative infinity)");
+    text = text.replace(/\.f x/g, ".fraction x");
+    return text;
+  }
+
+  // makes the text for one box
+  function makeText(out) {
+    var t = "";
+    if (out.normalized) {
+      t = t + out.normalized + "<br><br>";
+    }
+    t = t + out.binary + "<br><br>";
+    t = t + "Decimal: " + plain(out.decimal);
+    return t;
+  }
+
+  // makes the steps easier to read (headings, spacing, indents)
+  function makeSteps(lines) {
+    var html = "";
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var text = line.trim();
+
+      // is this line a heading?
+      var isHeading = (line.indexOf("Step") == 0 || line.indexOf("Special") == 0 || line.indexOf("===") == 0);
+
+      // cut the line into pieces wherever " -> " or " | " is used
+      var pieces = text.split(" -> ").join(" | ").split(" | ");
+
+      // some lines also have a few values separated by commas, so cut those too
+      var commaLine = (text.indexOf("Input:") == 0 || text.indexOf("Kept") == 0 || text.indexOf("G=") == 0);
+
+      // make a list of every little line we want to show
+      var items = [];
+      for (var j = 0; j < pieces.length; j++) {
+        if (j == 0 && commaLine) {
+          var small = pieces[0].split(", ");
+          for (var k = 0; k < small.length; k++) {
+            items.push(small[k]);
+          }
+        } else {
+          items.push(pieces[j]);
+        }
+      }
+
+      // show each little line on its own row
+      for (var m = 0; m < items.length; m++) {
+        // swap special characters so the text can't be treated as html
+        var clean = plain(items[m]).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        if (isHeading && m == 0) {
+          var top = "18px";
+          if (i == 0) {
+            top = "0px";
+          }
+          html = html + '<div style="margin-top: ' + top + '; margin-bottom: 4px; font-weight: bold; color: #8fb0ff;">' + clean + '</div>';
+        } else if (text.indexOf("Binary:") == 0) {
+          // the binary line is the last line of each method, so leave extra space after the last row
+          var space = "0px";
+          if (m == items.length - 1) {
+            space = "12px";
+          }
+          html = html + '<div style="padding-left: 30px; margin-bottom: ' + space + '; color: #aab2c5;">' + clean + '</div>';
+        } else if (m == 0 || isHeading) {
+          html = html + '<div style="padding-left: 15px;">' + clean + '</div>';
+        } else if (commaLine && m < items.length - (pieces.length - 1)) {
+          // the other comma values stay lined up with the first one
+          html = html + '<div style="padding-left: 15px;">' + clean + '</div>';
+        } else {
+          // results of an arrow or bar go a bit further in
+          html = html + '<div style="padding-left: 30px; color: #aab2c5;">' + clean + '</div>';
+        }
+      }
+    }
+    return html;
+  }
+
+  // runs when you click the Round button
+  async function doRounding() {
+    document.getElementById("error").innerText = "";
+    document.getElementById("results").style.display = "none";
+
+    var a = document.getElementById("num").value;
+    var b = document.getElementById("bits").value;
+    var c = document.getElementById("fmt").value;
+
+    // load rounding.js (this is the part that fails if the file can't be loaded)
+    var runRounding;
+    try {
+      var mod = await import("./rounding.js");
+      runRounding = mod.runRounding;
+    } catch (err) {
+      document.getElementById("error").innerText =
+        "Could not load rounding.js: " + err.message +
+        " (open this page with a local server, and make sure the fixed rounding.js is in the same folder)";
+      return;
+    }
+
+    try {
+      var result = runRounding(a, b, c);
+
+      document.getElementById("r1").innerHTML = makeText(result.chop);
+      document.getElementById("r2").innerHTML = makeText(result.up);
+      document.getElementById("r3").innerHTML = makeText(result.down);
+      document.getElementById("r4").innerHTML = makeText(result.nearest);
+      document.getElementById("steps").innerHTML = makeSteps(result.steps);
+
+      document.getElementById("results").style.display = "block";
+    } catch (err) {
+      document.getElementById("error").innerText = err.message;
+    }
+  }
+
+  // runs when you click the Clear button
+  function clearAll() {
+    document.getElementById("num").value = "";
+    document.getElementById("bits").value = "52";
+    document.getElementById("fmt").value = "auto";
+    document.getElementById("error").innerText = "";
+    document.getElementById("results").style.display = "none";
+  }
+
+  // connect the buttons to the functions
+  document.getElementById("roundBtn").addEventListener("click", doRounding);
+  document.getElementById("clearBtn").addEventListener("click", clearAll);
+</script>
+
+</body>
+</html>
