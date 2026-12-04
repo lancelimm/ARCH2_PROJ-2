@@ -202,20 +202,9 @@
     var b = document.getElementById("bits").value;
     var c = document.getElementById("fmt").value;
 
-    // load rounding.js (this is the part that fails if the file can't be loaded)
-    var runRounding;
     try {
       var mod = await import("./rounding.js");
-      runRounding = mod.runRounding;
-    } catch (err) {
-      document.getElementById("error").innerText =
-        "Could not load rounding.js: " + err.message +
-        " (open this page with a local server, and make sure the fixed rounding.js is in the same folder)";
-      return;
-    }
-
-    try {
-      var result = runRounding(a, b, c);
+      var result = mod.runRounding(a, b, c);
 
       document.getElementById("r1").innerHTML = makeText(result.chop);
       document.getElementById("r2").innerHTML = makeText(result.up);
