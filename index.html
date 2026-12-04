@@ -23,6 +23,7 @@
 
     <nav class="tabs">
         <button type="button" class="tab-btn" data-target="tab-d2b">1. Decimal to Binary</button>
+        <button type="button" class="tab-btn" data-target="tab-round">2. Rounding</button>
         <button type="button" class="tab-btn" data-target="tab-grs">3. GRS Arithmetic</button>
     </nav>
     <p class="hint">Choose a machine to begin</p>
@@ -63,6 +64,69 @@
             <span>Hexadecimal</span>
             <code id="d2b-out-hex">—</code>
         </div>
+    </section>
+</section>
+
+    <!-- TAB 2: ROUNDING -->
+    <section id="tab-round" class="tab-panel">
+        <form id="round-form" class="card">
+        <div class="form-row">
+            <label for="round-value">Number</label>
+            <input type="text" id="round-value" placeholder="e.g. 0.1, 0b1.0101, 1e-5" required />
+            <select id="round-fmt">
+                <option value="auto">Auto</option>
+                <option value="dec">Decimal</option>
+                <option value="bin">Binary</option>
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label for="round-bits">Fraction Bits</label>
+            <input type="number" id="round-bits" value="52" min="0" max="52" step="1" placeholder="0 to 52" required />
+        </div>
+
+        <div class="form-row">
+            <label>Quick Presets</label>
+            <div class="preset-group">
+                <button type="button" class="btn-secondary round-preset" data-val="0.1" data-bits="52">0.1 (52 bits)</button>
+                <button type="button" class="btn-secondary round-preset" data-val="-0.1" data-bits="10">-0.1 (10 bits)</button>
+                <button type="button" class="btn-secondary round-preset" data-val="0b1.011" data-bits="2">Tie Case</button>
+                <button type="button" class="btn-secondary round-preset" data-val="1e-320" data-bits="52">Subnormal</button>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Round</button>
+        </div>
+
+        <p id="round-error" class="error-text"></p>
+    </form>
+
+    <section class="card results">
+        <h2>Rounding Results</h2>
+        <div class="result-row">
+            <span>Chopping (toward 0)</span>
+            <code id="chop-binary">—</code>
+            <code id="chop-decimal">—</code>
+        </div>
+        <div class="result-row">
+            <span>Round Up (toward +inf)</span>
+            <code id="up-binary">—</code>
+            <code id="up-decimal">—</code>
+        </div>
+        <div class="result-row">
+            <span>Round Down (toward -inf)</span>
+            <code id="down-binary">—</code>
+            <code id="down-decimal">—</code>
+        </div>
+        <div class="result-row">
+            <span>Round to Nearest, Ties to Even</span>
+            <code id="nearest-binary">—</code>
+            <code id="nearest-decimal">—</code>
+        </div>
+
+        <h2>Step-by-Step Rounding Trace</h2>
+        <div id="out-round-steps" class="steps-box">Run a rounding to see the step-by-step trace.</div>
     </section>
 </section>
 
@@ -130,7 +194,7 @@
         </div>
 
         <h2>Step-by-Step GRS Trace</h2>
-        <pre id="out-steps" class="steps-box">Run a calculation to see the step-by-step trace.</pre>
+        <div id="out-steps" class="steps-box">Run a calculation to see the step-by-step trace.</div>
     </section>
 </section>
 
@@ -175,6 +239,15 @@
         });
     });
 
+    // Rounding presets
+    document.querySelectorAll(".round-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("round-value").value = btn.dataset.val;
+            document.getElementById("round-bits").value = btn.dataset.bits;
+            document.getElementById("round-fmt").value = "auto";
+        });
+    });
+
     // GRS presets
     document.querySelectorAll(".grs-preset").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -187,9 +260,10 @@
     });
 </script>
 
-    <script src="petals-bg.js"></script>
+    <script src="Petals-bg.js"></script>
     <script src="hands-data.js"></script>
     <script src="hands.js"></script>
     <script type="module" src="main.js"></script>
+    <script type="module" src="rounding-main.js"></script>
 </body>
 </html>
