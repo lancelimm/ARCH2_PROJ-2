@@ -1,14 +1,9 @@
-    /**
-     * Hands animation
-     */
-
     (() => {
-        const canvas = document.getElementById("hands-bg");
-        const D = window.HANDS_DATA;
-        if (!canvas || !D) return;
-        const ctx = canvas.getContext("2d");
+    const canvas = document.getElementById("hands-bg");
+    const D = window.HANDS_DATA;
+    if (!canvas || !D) return;
+    const ctx = canvas.getContext("2d");
 
-    // ---- easy knobs ----
     const OPACITY = 0.6;
     const GLOW = 0.12;
     const GLOW_RADIUS = 170;
@@ -18,10 +13,6 @@
     const CELL_MIN = 7;
     const CELL_MAX = 13;
     const LINE_SPACING = 1.5;
-    const SHOW_CAPTION = true;
-    const EXAMPLES = [13.625, -0.15625, 0.1, -2.5, 3.14159, 1024, -0.75];
-    const CAPTION_SECONDS = 7;
-    // --------------------
 
     const COLS = D.cols, ROWS = D.rows;
     const GAP_ROW = ROWS * 0.36;
@@ -33,16 +24,11 @@
     const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const dv = new DataView(new ArrayBuffer(8));
-    const toHex = (n) => {
-        dv.setFloat64(0, n, false);
-        return "0x" + dv.getBigUint64(0, false).toString(16).toUpperCase().padStart(16, "0");
-    };
     const hash = (a, b, c) =>
         (((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) >>> 0);
 
     let W = 0, H = 0, cx = 8, cy = 12, offXL = 0, offXR = 0, offY = 0;
-    let titleCY = 0, capY = 0, dotMode = false, dim = 1;
+    let titleCY = 0, dotMode = false, dim = 1;
 
     function resize() {
         const r = canvas.getBoundingClientRect();
@@ -68,17 +54,17 @@
         titleCY = H / 2;
         half = 250;
         }
-        const sub = document.querySelector(".subtitle");
-        capY = sub ? sub.getBoundingClientRect().bottom - r.top + 26 : H - 18;
 
         let G = half + TITLE_MARGIN;
         const avail = W / 2 - G;
         const wide = avail > 150;
 
         if (wide) {
+
         cx = Math.max(CELL_MIN, Math.min(CELL_MAX, avail / (D.gapStart * 0.72)));
         dim = 1;
         } else {
+
         cx = Math.max(5, W / 60);
         G = W * 0.3;
         dim = 0.3;
@@ -86,9 +72,9 @@
         cy = cx * LINE_SPACING;
         dotMode = cx < 5.2;
 
-        offXL = W / 2 - G - D.gapStart * cx;           // left fingertips end at W/2 - G
-        offXR = W / 2 + G - D.gapEnd * cx;             // right fingertips start at W/2 + G
-        offY = titleCY - (GAP_ROW + 0.5) * cy;         // fingertips level with the title
+        offXL = W / 2 - G - D.gapStart * cx;
+        offXR = W / 2 + G - D.gapEnd * cx;
+        offY = titleCY - (GAP_ROW + 0.5) * cy;
 
         if (reduceMotion) draw(2600);
     }
@@ -118,7 +104,7 @@
             if (b < 2) continue;
             const left = c < SPLIT;
             const x = (left ? offXL : offXR) + (c + 0.5) * cx + (left ? st.move : -st.move);
-            if (x < -cx || x > W + cx) continue;       // off screen
+            if (x < -cx || x > W + cx) continue;
             const y = offY + (r + 0.5) * cy + (left ? st.bob : -st.bob);
 
             const d = Math.abs(c - pulse);
@@ -143,36 +129,6 @@
         }
     }
 
-    function drawCaption(s) {
-        const idx = Math.floor(s / CAPTION_SECONDS) % EXAMPLES.length;
-        const u = (s % CAPTION_SECONDS) / CAPTION_SECONDS;
-        const n = EXAMPLES[idx];
-        const dec = String(n), arrow = "  >>  ", hex = toHex(n);
-        const full = dec + arrow + hex;
-        const total = full.length;
-
-        let shown = total;
-        if (!reduceMotion) shown = Math.max(0, Math.min(total, Math.floor((u / 0.55) * total)));
-        const fade = reduceMotion ? 1 : u > 0.88 ? 1 - (u - 0.88) / 0.12 : 1;
-
-        const fs = Math.max(10, Math.min(13, W / 62));
-        ctx.font = `${fs}px 'JetBrains Mono', monospace`;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        const cw = ctx.measureText("0").width;
-        const x = (W - total * cw) / 2;
-
-        for (let i = 0; i < shown; i++) {
-        const color = i < dec.length ? SILVER : i < dec.length + arrow.length ? ORANGE : MINT;
-        ctx.fillStyle = rgba(color, 0.8 * fade);
-        ctx.fillText(full[i], x + i * cw, capY);
-        }
-        if (!reduceMotion && shown < total && Math.floor(s * 3) % 2 === 0) {
-        ctx.fillStyle = rgba(SILVER, 0.8);
-        ctx.fillText("_", x + shown * cw, capY);
-        }
-    }
-
     function draw(t) {
         const s = (t / 1000) * SPEED;
         ctx.clearRect(0, 0, W, H);
@@ -184,7 +140,6 @@
         };
         drawGlow(approach);
         drawHands(s, st);
-        if (SHOW_CAPTION) drawCaption(s);
     }
 
     let last = 0;
