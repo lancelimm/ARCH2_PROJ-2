@@ -1,4 +1,5 @@
 import { runOperation } from "./grs.js";
+import { convertDecimalToBinary } from "./decimal-to-binary.js";
 
 const form = document.getElementById("grs-form");
 const errorBox = document.getElementById("grs-error");
