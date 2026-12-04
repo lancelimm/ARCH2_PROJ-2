@@ -14,23 +14,34 @@ function bitsToFloat(bits)
     return _view.getFloat64(0, false);
 
 }
-
+/*
+    Reads a decimal or binary string and returns it as an exact fraction num / den.
+    Decimal: 12.375, -0.1, 6.02e23    Binary: 0b1.0101 or 1.0101b
+    Example: "1.25" -> num = 125n, den = 100n
+             "1.01b" -> num = 101 (binary) = 5n, den = 2^2 = 4n
+*/
 export function parseNumber(input, format = "auto")
 {
+    // input ?? "" means "use input, but if it is null/undefined use an empty string".
+    // The regex /[\s_]/g removes all spaces and underscores, so "1.0110 1010" is allowed.
     const s = String(input ?? "").trim().replace(/[\s_]/g, "")
     if (!s) throw new Error("Number cannot be empty");
 
     const lower = s.toLowerCase();
     const negative = lower.startsWith("-");
     if (/^[+-]?nan$/.test(lower)) return { special: "NaN", negative: false};
+    // Regex guide: ^ = start, $ = end, [+-]? = optional sign, (inity)? = optional "inity"
     if (/^[+-]?inf(inity)?$/.test(lower)) return { special: "Infinity", negative};
 
     let body = lower.replace(/^[+-]/, "");
+    // Binary if the user picked "bin", or if "auto" and the number is marked with 0b... or ...b
     const isBinary = format === "bin" || (format === "auto" && (body.startsWith("0b") || body.endsWith("b")));
 
     if (isBinary)
     {
         body = body.replace(/^0b/, "").replace(/b$/, "");
+        // ([01]*) = whole part, (?:\.([01]*))? = optional "." and fraction part
+        // match[1] = whole part, match[2] = fraction part (undefined if there is no ".")
         const match = /^([01]*)(?:\.([01]*))?$/.exec(body);
         if (!match || !(match[1] || match[2])) throw new Error(`Invalid binary input: "${input}"`);
         const frac = match[2] || "";
@@ -42,6 +53,7 @@ export function parseNumber(input, format = "auto")
         };
     }
 
+    // Same idea for decimal, plus an optional exponent: (?:e([+-]?\d+))? matches "e-3", "e23", ...
     const match = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/.exec(body);
     if (!match || !(match[1] || match[2])) throw new Error(`Invalid decimal input: "${input}"`);
     const frac = match[2] || "";
@@ -56,12 +68,20 @@ export function parseNumber(input, format = "auto")
 
 }
 
-/* Formats 64-bit IEEE bits into spaced binary and decimal strings. */
+/* 
+   Formats 64-bit IEEE bits into spaced binary and decimal strings. 
+   Layout of a double: [1 sign bit] [11 exponent bits] [52 fraction bits] 
+*/
+
 export function formatOutput(bits)
 {
+    // ">>" shifts the wanted field down to the right end, "&" keeps only that field's bits.
+    // & 1n keeps 1 bit, & 0x7FFn keeps 11 bits (0x7FF = 11111111111 in binary).
     const sign = Number ((bits >> 63n) & 1n);
     const exp = Number((bits >> 52n) & 0x7FFn);
     const frac = bits & (BIT52 - 1n);
+
+     // padStart adds leading zeros so the exponent is always 11 bits and the fraction 52 bits
     const binary = `${sign} ${exp.toString(2).padStart(11, "0")} ${frac.toString(2).padStart(52, "0")}`;
 
     let decimal;
@@ -75,21 +95,28 @@ export function formatOutput(bits)
 
 /* Largest e with 2^e <= num/den (num/den > 0). */
 function floorLog2(num, den) {
-  const atLeast = (e) => (e >= 0 ? num >= den << BigInt(e) : num << BigInt(-e) >= den);
-  const e = bitLength(num) - bitLength(den);
-  return atLeast(e) ? e : e - 1;
+    // atLeast(e) checks "num/den >= 2^e" without dividing (division would lose the fraction).
+    // For negative e we multiply num by 2^-e instead of dividing den.
+    const atLeast = (e) => (e >= 0 ? num >= den << BigInt(e) : num << BigInt(-e) >= den);
+    // Comparing bit lengths gives a guess that is either correct or 1 too high
+    const e = bitLength(num) - bitLength(den);
+    return atLeast(e) ? e : e - 1;
 }
 
 /* Packs the value q * 2^lsb (q >= 0, at most 53 significant bits) into 64-bit double bits. */
 function packValue(sign, q, lsb) {
-  const signBits = BigInt(sign) << 63n;
-  if (q === 0n) return signBits;
+  const signBits = BigInt(sign) << 63n; // sign goes in the leftmost bit (bit 63)
+  if (q === 0n) return signBits;  // zero: exponent and fraction are all 0
 
   const exp = bitLength(q) - 1 + lsb; // value = 1.f x 2^exp
   if (exp >= -1022) {
+    // Normal number. Line the bits up so the leading 1 sits at bit 52,
+    // then subtract BIT52 to remove it: that 1 is "hidden" and not stored.
     const frac = shift(q, 52 - (bitLength(q) - 1)) - BIT52; // drop the hidden 1
     return signBits | (BigInt(exp + 1023) << 52n) | frac;
   }
+    // Stored exponent = real exponent + bias 1023, placed in bits 52 to 62.
+    // "|" (bitwise OR) combines the three fields into one 64-bit pattern.
   return signBits | shift(q, lsb + 1074); // subnormal: value = 0.f x 2^-1022
 }
 
@@ -149,7 +176,7 @@ export function runRounding(value, bits = FRACTION_BITS, format = "auto")
 
     
 
-    // Normalize to 1.f x 2^e (subnormal: 0.f x 2^-1022)
+    // Step 2: Normalize to 1.f x 2^e (subnormal: 0.f x 2^-1022) and split off the kept bits.
     const e = floorLog2(x.num, x.den);
     const expUsed = Math.max(e, -1022);
     const lsb = expUsed - n;
@@ -207,6 +234,15 @@ export function runRounding(value, bits = FRACTION_BITS, format = "auto")
         tie: lastOdd ? "tie and last kept bit is odd (1), so add 1 ULP to make it even" : "tie and last kept bit is already even (0), so drop the discarded bits",
         }[position];
     }
+
+    /*
+        Every method ends in one of two ways: keep q as it is, or add 1 to q (= add 1 ULP).
+        The 3rd item in each row decides which (true = add 1 ULP):
+            chop    -> never
+            up      -> discarded bits non-zero and number positive
+            down    -> discarded bits non-zero and number negative
+            nearest -> above half, or a tie with an odd last bit
+    */
 
     const methods = [
         ["chop", "Chopping (toward 0)", false, "drop the discarded bits"],
