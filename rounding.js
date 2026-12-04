@@ -4,8 +4,8 @@ const BIT52 = 1n << 52n;
 const QNAN = 0x7FF8000000000000n;
 const POS_INF = 0x7FF0000000000000n;
 
-const _view = new DataView(new AwwayBuffer(8));
-const bitLength = (n) => (n === 0n ? 0 : n.String(2).length);
+const _view = new DataView(new ArrayBuffer(8));
+const bitLength = (n) => (n === 0n ? 0 : n.toString(2).length);
 const shift = (n, by) => (by >= 0 ? n << BigInt(by) : n >> BigInt(-by));
 
 function bitsToFloat(bits)
@@ -23,7 +23,7 @@ export function parseNumber(input, format = "auto")
     const lower = s.toLowerCase();
     const negative = lower.startsWith("-");
     if (/^[+-]?nan$/.test(lower)) return { special: "NaN", negative: false};
-    if (/^[+-]?inf(inity)$/.test(lower)) return { special: "Infinity", negative};
+    if (/^[+-]?inf(inity)?$/.test(lower)) return { special: "Infinity", negative};
 
     let body = lower.replace(/^[+-]/, "");
     const isBinary = format === "bin" || (format === "auto" && (body.startsWith("0b") || body.endsWith("b")));
@@ -65,12 +65,19 @@ export function formatOutput(bits)
     const binary = `${sign} ${exp.toString(2).padStart(11, "0")} ${frac.toString(2).padStart(52, "0")}`;
 
     let decimal;
-    if (exp === 0x7FFF) decimal = frac !== 0n ? "Nan" : sign ? "-infinity" : "+infinity";
+    if (exp === 0x7FF) decimal = frac !== 0n ? "NaN" : sign ? "-Infinity" : "+Infinity";
     else if (exp === 0 && frac === 0n) decimal = sign ? "-0.0" : "0.0";
     else decimal = String(bitsToFloat(bits));
 
     return {binary, decimal};
 
+}
+
+/* Largest e with 2^e <= num/den (num/den > 0). */
+function floorLog2(num, den) {
+  const atLeast = (e) => (e >= 0 ? num >= den << BigInt(e) : num << BigInt(-e) >= den);
+  const e = bitLength(num) - bitLength(den);
+  return atLeast(e) ? e : e - 1;
 }
 
 /* Packs the value q * 2^lsb (q >= 0, at most 53 significant bits) into 64-bit double bits. */
@@ -126,6 +133,7 @@ export function runRounding(value, bits = FRACTION_BITS, format = "auto")
             down: out,
             nearest: out, steps
         }
+    }
 
         const sign = x.negative ? 1 : 0;
         steps.push("Step 1: Read the input");
@@ -135,14 +143,14 @@ export function runRounding(value, bits = FRACTION_BITS, format = "auto")
         if (x.num === 0n)
         {
             const out = {normalized: normalizedText(sign, 0n, 0, n), ...formatOutput(packValue(sign, 0n, 0))};
+            steps.push(`Special Case -> ${sign ? "-0" : "+0"} has no bits to round. Every method returns ${out.decimal}.`);
+            return {chop: out, up: out, down: out, nearest: out, steps};
         }
-        steps.push(`Special Case -> ${sign ? "-0" : "+0"} has no bits to round. Every method returns ${out.decimal}.`);
-        return {chop: out, up: out, down: out, nearest: out, steps};
 
-    }
+    
 
     // Normalize to 1.f x 2^e (subnormal: 0.f x 2^-1022)
-    const e = floorLog(x.num, x.den);
+    const e = floorLog2(x.num, x.den);
     const expUsed = Math.max(e, -1022);
     const lsb = expUsed - n;
     const scaledNum = lsb <= 0 ? x.num << BigInt(-lsb) : x.num;
@@ -235,6 +243,5 @@ export function runRounding(value, bits = FRACTION_BITS, format = "auto")
     }
 
     return result;
-
 }
 
