@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Machine 3: Binary 64-bit Floating-Point Machine</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <canvas id="petals-bg" aria-hidden="true"></canvas>
+    <main class="container">
+    <header>
+        <canvas id="hands-bg" aria-hidden="true"></canvas>
+        <h1 class="title">
+        <span class="title-row">
+            <span class="title-eyebrow">Machine 3:</span>
+            <span class="title-line"><span class="swash">B</span>inary 64-bit</span>
+        </span>
+        <span class="title-line"><span class="swash swash-f">F</span>loating-Point Machine</span>
+    </h1>
+    <p class="subtitle">IEEE 754 Double-Precision Operations</p>
+    </header>
+
+    <nav class="tabs">
+        <button type="button" class="tab-btn" data-target="tab-d2b">1. Decimal to Binary</button>
+        <button type="button" class="tab-btn" data-target="tab-grs">3. GRS Arithmetic</button>
+    </nav>
+    <p class="hint">Choose a machine to begin</p>
+    <button type="button" class="back-btn" id="back-btn">&larr; Back</button>
+
+    <!-- TAB 1: DECIMAL TO BINARY -->
+    <section id="tab-d2b" class="tab-panel">
+        <form id="d2b-form" class="card">
+        <div class="form-row">
+            <label for="d2b-input">Decimal Input</label>
+            <input type="text" id="d2b-input" placeholder="e.g. -13.625, 0, Infinity, NaN" required />
+        </div>
+
+        <div class="form-row">
+            <label>Quick Presets</label>
+            <div class="preset-group">
+                <button type="button" class="btn-secondary d2b-preset" data-val="13.625">13.625</button>
+                <button type="button" class="btn-secondary d2b-preset" data-val="-0.15625">-0.15625</button>
+                <button type="button" class="btn-secondary d2b-preset" data-val="Infinity">Infinity</button>
+                <button type="button" class="btn-secondary d2b-preset" data-val="NaN">NaN</button>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Convert</button>
+        </div>
+
+        <p id="d2b-error" class="error-text"></p>
+    </form>
+
+    <section class="card results">
+        <h2>IEEE 754 Double-Precision Result</h2>
+        <div class="result-row">
+            <span>Binary (64-bit)</span>
+            <code id="d2b-out-binary">—</code>
+        </div>
+        <div class="result-row">
+            <span>Hexadecimal</span>
+            <code id="d2b-out-hex">—</code>
+        </div>
+    </section>
+</section>
+
+    <!-- TAB 3: GRS ARITHMETIC -->
+    <section id="tab-grs" class="tab-panel">
+        <form id="grs-form" class="card">
+            <div class="form-row">
+                <label for="op1">Operand A</label>
+                <input type="text" id="op1" placeholder="e.g. 13.625 or 402B400000000000" required />
+                <select id="fmt1">
+                    <option value="auto">Auto</option>
+                    <option value="dec">Decimal</option>
+                    <option value="hex">IEEE Hex</option>
+                </select>
+        </div>
+
+        <div class="form-row">
+            <label for="op2">Operand B</label>
+            <input type="text" id="op2" placeholder="e.g. -2.5 or C004000000000000" required />
+            <select id="fmt2">
+                <option value="auto">Auto</option>
+                <option value="dec">Decimal</option>
+                <option value="hex">IEEE Hex</option>
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label for="operation">Operation</label>
+            <select id="operation">
+                <option value="add">Addition (+)</option>
+                <option value="mul">Multiplication (×)</option>
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label>Quick Presets</label>
+            <div class="preset-group">
+                <button type="button" class="btn-secondary grs-preset" data-op1="12.5" data-op2="3.25" data-op="add">Normal Add</button>
+                <button type="button" class="btn-secondary grs-preset" data-op1="-4.5" data-op2="2.25" data-op="mul">Normal Mul</button>
+                <button type="button" class="btn-secondary grs-preset" data-op1="Infinity" data-op2="-Infinity" data-op="add">Inf + (-Inf)</button>
+                <button type="button" class="btn-secondary grs-preset" data-op1="NaN" data-op2="5.0" data-op="mul">NaN Case</button>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Calculate GRS</button>
+        </div>
+
+        <p id="grs-error" class="error-text"></p>
+    </form>
+
+    <section class="card results">
+        <h2>Final Result</h2>
+        <div class="result-row">
+            <span>Binary (64-bit)</span>
+            <code id="out-binary">—</code>
+        </div>
+        <div class="result-row">
+            <span>Hexadecimal</span>
+            <code id="out-hex">—</code>
+        </div>
+        <div class="result-row">
+            <span>Decimal</span>
+            <code id="out-decimal">—</code>
+        </div>
+
+        <h2>Step-by-Step GRS Trace</h2>
+        <pre id="out-steps" class="steps-box">Run a calculation to see the step-by-step trace.</pre>
+    </section>
+</section>
+
+</main>
+
+<script>
+    const tabBtns = [...document.querySelectorAll(".tab-btn")];
+    const panels = [...document.querySelectorAll(".tab-panel")];
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function setTab(target) {
+        const apply = () => {
+            tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.target === target));
+            panels.forEach((p) => p.classList.toggle("active", p.id === target));
+            document.body.classList.toggle("opened", !!target);
+            window.scrollTo(0, 0);
+        };
+        const done = () => window.dispatchEvent(new Event("resize"));
+        if (document.startViewTransition && !calm) {
+            document.startViewTransition(apply).finished.finally(done);
+        } else {
+            apply();
+            done();
+        }
+    }
+
+    tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            setTab(btn.classList.contains("active") ? null : btn.dataset.target);
+        });
+    });
+    document.getElementById("back-btn").addEventListener("click", () => setTab(null));
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && document.body.classList.contains("opened") &&
+        !e.target.matches("input, select")) setTab(null);
+    });
+
+    // Decimal-to-Binary presets
+    document.querySelectorAll(".d2b-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("d2b-input").value = btn.dataset.val;
+        });
+    });
+
+    // GRS presets
+    document.querySelectorAll(".grs-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("op1").value = btn.dataset.op1;
+            document.getElementById("op2").value = btn.dataset.op2;
+            document.getElementById("fmt1").value = "auto";
+            document.getElementById("fmt2").value = "auto";
+            document.getElementById("operation").value = btn.dataset.op;
+        });
+    });
+</script>
+
+    <script src="petals-bg.js"></script>
+    <script src="hands-data.js"></script>
+    <script src="hands.js"></script>
+    <script type="module" src="main.js"></script>
+</body>
+</html>
